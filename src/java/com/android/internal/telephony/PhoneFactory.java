@@ -20,6 +20,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.net.LocalServerSocket;
 import android.os.Looper;
+import android.os.SystemProperties;
 import android.provider.Settings;
 import android.telephony.Rlog;
 import android.telephony.TelephonyManager;
@@ -111,7 +112,7 @@ public class PhoneFactory {
                 Rlog.i(LOG_TAG, "Cdma Subscription set to " + cdmaSubscription);
 
                 //reads the system properties and makes commandsinterface
-                sCommandsInterface = new RIL(context, networkMode, cdmaSubscription);
+                sCommandsInterface = makeRil(context, networkMode, cdmaSubscription);
 
                 // Instantiate UiccController so that all other classes can just call getInstance()
                 UiccController.make(context, sCommandsInterface);
@@ -153,6 +154,20 @@ public class PhoneFactory {
                 sMadeDefaults = true;
             }
         }
+    }
+
+    private static CommandsInterface makeRil(Context context, int networkMode, int cdmaSubscription) {
+        if ("KlteRIL".equals(SystemProperties.get("ro.telephony.ril_class"))) {
+            try {
+                return Class.forName("com.android.internal.telephony.KlteRIL")
+                        .asSubclass(RIL.class)
+                        .getConstructor(Context.class, int.class, int.class)
+                        .newInstance(context, networkMode, cdmaSubscription);
+            } catch (Exception e) {
+                throw new IllegalStateException("Unable to start the Galaxy S5 radio interface", e);
+            }
+        }
+        return new RIL(context, networkMode, cdmaSubscription);
     }
 
     public static Phone getDefaultPhone() {
